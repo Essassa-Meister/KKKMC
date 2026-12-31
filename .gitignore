@@ -1,32 +1,36 @@
 # =========================
-# Unity generated folders
+# Unity generated folders (root only)
 # =========================
- 
-[Ll]ibrary/
-[Tt]emp/
-[Oo]bj/
-[Bb]uild/
-[Bb]uilds/
-[Ll]ogs/
-[Mm]emoryCaptures/
- 
-# Asset store tools
+
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Asset Store Tools
 Assets/AssetStoreTools*
- 
+
 # =========================
-# Visual Studio / Rider
+# Visual Studio / Rider / VS Code
 # =========================
- 
+
 .vs/
 .idea/
 .gradle/
- 
+.vscode/
+
 ExportedObj/
 .consulo/
- 
+
 *.csproj
 *.unityproj
 *.sln
+*.slnx
 *.suo
 *.tmp
 *.user
@@ -38,23 +42,33 @@ ExportedObj/
 *.mdb
 *.opendb
 *.VC.db
- 
+
 # Rider
 *.DotSettings.user
- 
-# VSCode
-.vscode/
- 
+
 # =========================
-# Unity cache files
+# Unity cache / crash / test / Addressables
 # =========================
- 
+
 sysinfo.txt
- 
+crashlytics-build.properties
+/ServerData/
+/TestResults/
+/Coverage/
+
+# =========================
+# Generated packages
+# =========================
+
+*.apk
+*.aab
+*.ipa
+*.unitypackage
+
 # =========================
 # OS-generated files
 # =========================
- 
+
 .DS_Store
 .DS_Store?
 ._*
@@ -63,69 +77,15 @@ sysinfo.txt
 ehthumbs.db
 Thumbs.db
 Desktop.ini
- 
+
 # =========================
-# Unity Collaborate
+# Unity Collaborate (legacy)
 # =========================
- 
+
 .collabignore
- 
+
 # =========================
-# Crash reports
+# Local secrets
 # =========================
- 
-crashlytics-build.properties
- 
-# =========================
-# Addressables
-# =========================
- 
-ServerData/
- 
-# =========================
-# User-specific settings
-# =========================
- 
-UserSettings/
- 
-# =========================
-# Generated packages
-# =========================
- 
-*.apk
-*.aab
-*.ipa
- 
-# =========================
-# Test results
-# =========================
- 
-TestResults/
- 
-# =========================
-# Coverage Reports
-# =========================
- 
-Coverage/
- 
-# =========================
-# Recordings
-# =========================
- 
-Recordings/
- 
-# =========================
-# Generated documentation
-# =========================
- 
-Documentation~
- 
-# =========================
-# Build artifacts
-# =========================
- 
-*.app
-*.exe
-*.dll
-*.dylib
-*.so
+
+.env

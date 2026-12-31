@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 06e1502692887c047ab2948b3a1bb3b7, type: 3}
+  m_Name: DualBlades
+  m_EditorClassIdentifier: Assembly-CSharp::SamuraiAction.WeaponData
+  displayName: "\u4E8C\u5200\u6D41"
+  weaponType: 2
+  description: "\u8107\u5DEE\u3067\u9632\u5FA1\u3057\u3064\u3064\u9AD8\u901F\u9023\u6483\u3092\u53E9\u304D\u8FBC\u3080\u3002\u653B\u6483\u901F\u5EA6\u306B\u7279\u5316\u3059\u308B\u304C\u3001\u30B9\u30BF\u30DF\u30CA\u6D88\u8CBB\u3068\u4E00\u6483\u306E\u5A01\u529B\u306B\u52A3\u308B\u3002"
+  baseDamage: 17
+  reach: 2.15
+  attackSpeed: 1.42
+  recoveryPenalty: 0.78
+  attackStaminaCost: 26
+  guardStaminaCost: 12
+  staminaRegenMultiplier: 0.92
+  moveSpeedMultiplier: 1.04
+  sheathDuration: 1.35
+  sheathedMoveMultiplier: 1.26
+  sheathedStaminaRegenMultiplier: 1.8
+  thrustGuardPenetration: 0.24
+  slashGuardWindow: 0.18
+  hasOffhandBlade: 1
+  allowsJujutsu: 0
+  supportsIaiCounter: 0
+  iaiPostRecoveryMultiplier: 1.85
+  iaiStaminaMultiplier: 1.65
+  bladeTint: {r: 0.8, g: 0.86, b: 0.9, a: 1}
+  hiltColor: {r: 0.1, g: 0.16, b: 0.2, a: 1}
+  scabbardColor: {r: 0.06, g: 0.1, b: 0.13, a: 1}

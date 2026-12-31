@@ -4,36 +4,47 @@ using UnityEngine.InputSystem;
 namespace SamuraiAction
 {
     /// <summary>
-    /// 自由視点（マウスで回転）＆ロックオン切替対応カメラ。
-    /// ・通常時はマウス移動で自由にプレイヤー周囲を見渡せる
-    /// ・Q / 中クリックで敵にロックオン／解除（ダークソウル風）
-    /// ・ロックオン解除時に視点が飛ばないようyaw/pitchを連続同期
+    /// 自由視点（マウス回転）＋ ゼルダの伝説 BotW 風ロックオンカメラ。
+    /// ・ロックオン開始時に敵が画面左なら自機を右寄り（敵が右なら自機を左寄り）に配置
+    /// ・自機の画面中央からのオフセットは控えめに保ち、敵の視認性を最優先
+    /// ・一度決まった左右の位置関係はロックオン解除まで入れ替わらない
+    /// ・近距離では横から回り込む低い決闘アングル、遠距離では上から覗き込む俯瞰アングルへ滑らかに遷移
     /// </summary>
     public class DuelCameraController : MonoBehaviour
     {
         [SerializeField] private FighterController player;
         [SerializeField] private FighterController enemy;
 
-        [Header("距離・高さ")]
-        [SerializeField] private float freeDistance = 4.5f;
-        [SerializeField] private float lockDistance = 4.3f;
-        [SerializeField] private float pivotHeight = 1.55f;
-        [SerializeField] private float shoulderOffset = 0.55f;
-
-        [Header("マウス感度・ピッチ制限")]
+        [Header("自由視点設定")]
+        [SerializeField] private float freeDistance = 4.6f;
+        [SerializeField] private float pivotHeight = 1.48f;
+        [SerializeField] private float freeShoulderOffset = 0.40f;
         [SerializeField] private float mouseSensitivity = 0.16f;
         [SerializeField] private float minPitch = -18f;
         [SerializeField] private float maxPitch = 58f;
-        [SerializeField] private float smoothSpeed = 12f;
+
+        [Header("BotW風ロックオン設定")]
+        [SerializeField] private float closeDistThreshold = 2.0f;
+        [SerializeField] private float farDistThreshold = 8.5f;
+        [SerializeField] private float closeOrbitAngle = 32f;    // 近距離：横から見せる角度
+        [SerializeField] private float farOrbitAngle = 11f;      // 遠距離：やや背面寄り
+        [SerializeField] private float closeCamHeight = 1.55f;   // 近距離：低め
+        [SerializeField] private float farCamHeight = 3.85f;     // 遠距離：上から覗き込む高さ
+        [SerializeField] private float closeCamDistance = 4.15f;
+        [SerializeField] private float farCamDistance = 5.55f;
+        [SerializeField] private float smoothSpeed = 10.5f;
 
         private float yaw = 0f;
         private float pitch = 14f;
         private bool isLockedOn = false;
+        /// <summary>+1 = 自機をやや右・敵を左に映す / -1 = 自機をやや左・敵を右に映す（ロック解除まで不変）</summary>
+        private float lockPlayerSide = 1f;
         private float shakeMagnitude = 0f;
         private float zoomPulse = 0f;
         private bool cursorLocked = true;
 
         public bool IsLockedOn => isLockedOn;
+        public float LockPlayerSide => lockPlayerSide;
         public FighterController LockedTarget => isLockedOn ? enemy : null;
 
         public void SetTargets(FighterController p, FighterController e)
@@ -85,7 +96,34 @@ namespace SamuraiAction
 
         public void SetLockedOn(bool locked)
         {
-            isLockedOn = locked && enemy != null && enemy.State != FighterState.Dead;
+            bool nextState = locked && enemy != null && enemy.State != FighterState.Dead;
+
+            // ロックオン開始の瞬間だけ左右位置を決定し、解除するまで絶対に入れ替えない
+            if (nextState && !isLockedOn && player != null && enemy != null)
+            {
+                Camera cam = GetComponent<Camera>();
+                if (cam != null)
+                {
+                    Vector3 vp = cam.WorldToViewportPoint(enemy.transform.position + Vector3.up * 1.15f);
+                    if (vp.z > 0.01f && Mathf.Abs(vp.x - 0.5f) > 0.015f)
+                    {
+                        // 敵が画面左側(vp.x < 0.5)なら自機を右(+1)、敵が右側なら自機を左(-1)
+                        lockPlayerSide = vp.x < 0.5f ? 1f : -1f;
+                    }
+                    else
+                    {
+                        Vector3 toEnemy = (enemy.transform.position - player.transform.position).normalized;
+                        float sideDot = Vector3.Dot(transform.right, toEnemy);
+                        lockPlayerSide = sideDot <= 0f ? 1f : -1f;
+                    }
+                }
+                else
+                {
+                    lockPlayerSide = 1f;
+                }
+            }
+
+            isLockedOn = nextState;
             if (player != null)
             {
                 player.SetLockedOn(isLockedOn);
@@ -115,19 +153,19 @@ namespace SamuraiAction
             {
                 case CombatResultType.IaiPerfectDodge:
                 case CombatResultType.IaiCounterHit:
-                    shakeMagnitude = 0.22f;
-                    zoomPulse = 0.55f;
+                    shakeMagnitude = 0.20f;
+                    zoomPulse = 0.45f;
                     break;
                 case CombatResultType.GuardBreak:
                 case CombatResultType.JujutsuThrow:
-                    shakeMagnitude = 0.16f;
-                    zoomPulse = 0.26f;
+                    shakeMagnitude = 0.14f;
+                    zoomPulse = 0.22f;
                     break;
                 case CombatResultType.SlashDeflect:
-                    shakeMagnitude = 0.10f;
+                    shakeMagnitude = 0.09f;
                     break;
                 default:
-                    shakeMagnitude = 0.05f;
+                    shakeMagnitude = 0.045f;
                     break;
             }
         }
@@ -146,13 +184,11 @@ namespace SamuraiAction
                 SetCursorLocked(true);
             }
 
-            // 敵が死亡したら自動解除
             if (isLockedOn && (enemy == null || enemy.State == FighterState.Dead))
             {
                 SetLockedOn(false);
             }
 
-            // 非ロックオン時のみマウスで自由にカメラ回転
             if (!isLockedOn && cursorLocked && mouse != null)
             {
                 Vector2 delta = mouse.delta.ReadValue();
@@ -167,23 +203,35 @@ namespace SamuraiAction
             if (player == null) return;
 
             float dt = Time.unscaledDeltaTime;
-            Vector3 pivot = player.transform.position + Vector3.up * pivotHeight;
+            Vector3 pPos = player.transform.position;
             Vector3 desiredPos;
             Vector3 lookTarget;
 
             if (isLockedOn && enemy != null && enemy.State != FighterState.Dead)
             {
-                Vector3 toEnemy = enemy.transform.position - player.transform.position;
+                Vector3 ePos = enemy.transform.position;
+                Vector3 toEnemy = ePos - pPos;
                 toEnemy.y = 0f;
-                if (toEnemy.sqrMagnitude < 0.01f) toEnemy = player.transform.forward;
-                Vector3 axis = toEnemy.normalized;
+                float dist = toEnemy.magnitude;
+                Vector3 axis = dist > 0.01f ? toEnemy / dist : player.transform.forward;
                 Vector3 right = Vector3.Cross(Vector3.up, axis);
 
-                float dist = Vector3.Distance(player.transform.position, enemy.transform.position);
-                float dynamicBack = Mathf.Clamp(lockDistance + (dist - 4f) * 0.18f - zoomPulse, 2.9f, 6.2f);
+                // 距離比率：0 = 近距離（横から低いアングル）、1 = 遠距離（上から覗き込む俯瞰）
+                float distT = Mathf.Clamp01(Mathf.InverseLerp(closeDistThreshold, farDistThreshold, dist));
+                float orbitAngle = Mathf.Lerp(closeOrbitAngle, farOrbitAngle, distT);
+                float camHeight = Mathf.Lerp(closeCamHeight, farCamHeight, distT);
+                float camDist = Mathf.Lerp(closeCamDistance, farCamDistance, distT) - zoomPulse;
 
-                desiredPos = pivot - axis * dynamicBack + right * shoulderOffset + Vector3.up * 0.72f;
-                lookTarget = Vector3.Lerp(player.transform.position, enemy.transform.position, 0.62f) + Vector3.up * 1.18f;
+                // lockPlayerSide = +1（自機右・敵左）のとき、カメラは P→E 軸の左へ回り込む
+                Vector3 backSwung = Quaternion.AngleAxis(orbitAngle * lockPlayerSide, Vector3.up) * (-axis);
+                // 自機のセンターラインからのオフセットを控えめにするため、カメラ起点と注視点を微調整
+                Vector3 anchorPos = Vector3.Lerp(pPos, ePos, Mathf.Lerp(0.18f, 0.24f, distT));
+                desiredPos = anchorPos + backSwung * Mathf.Max(2.6f, camDist) + Vector3.up * camHeight;
+
+                // 注視点：自機が画面端へ寄りすぎず、かつ敵が自機に隠れない絶妙な割合
+                float lookBlend = Mathf.Lerp(0.46f, 0.56f, distT);
+                float subtleCenterPull = Mathf.Lerp(0.18f, 0.08f, distT) * lockPlayerSide;
+                lookTarget = Vector3.Lerp(pPos, ePos, lookBlend) + right * subtleCenterPull + Vector3.up * Mathf.Lerp(1.18f, 1.05f, distT);
 
                 // 解除時に視点が飛ばないよう yaw / pitch を追跡同期
                 Vector3 lookDir = (lookTarget - desiredPos).normalized;
@@ -194,16 +242,16 @@ namespace SamuraiAction
             }
             else
             {
+                Vector3 pivot = pPos + Vector3.up * pivotHeight;
                 Quaternion orbitRot = Quaternion.Euler(pitch, yaw, 0f);
                 Vector3 backDir = orbitRot * Vector3.back;
                 Vector3 rightDir = orbitRot * Vector3.right;
                 float dist = Mathf.Max(2.5f, freeDistance - zoomPulse);
 
-                desiredPos = pivot + backDir * dist + rightDir * (shoulderOffset * 0.55f);
-                lookTarget = pivot + rightDir * (shoulderOffset * 0.25f) + (orbitRot * Vector3.forward) * 1.5f;
+                desiredPos = pivot + backDir * dist + rightDir * (freeShoulderOffset * 0.55f);
+                lookTarget = pivot + rightDir * (freeShoulderOffset * 0.20f) + (orbitRot * Vector3.forward) * 1.5f;
             }
 
-            // 床にめり込まない最低高さガード
             if (desiredPos.y < 0.55f) desiredPos.y = 0.55f;
 
             if (shakeMagnitude > 0.001f)

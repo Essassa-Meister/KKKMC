@@ -28,46 +28,42 @@ namespace SamuraiAction.Editor
 
             WeaponData[] weapons = CreateWeaponAssets();
             var mats = CreateArenaMaterials();
+            SamuraiModelSetup.ConfigureModelAndAnimator();
+
+            GameObject modelPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(SamuraiModelSetup.ModelFbxPath);
+            RuntimeAnimatorController animCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(SamuraiModelSetup.AnimatorControllerPath);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
             BuildAtmosphereAndLighting();
             BuildArenaGeometry(mats);
 
-            // Player
+            // Player (Blender製ハイディテイル侍・藍色羽織)
             var playerGo = new GameObject("Player_Samurai");
             playerGo.transform.position = new Vector3(0f, 0.05f, -3.2f);
             playerGo.transform.rotation = Quaternion.identity;
             var pCC = playerGo.AddComponent<UnityEngine.CharacterController>();
-            pCC.height = 1.85f;
-            pCC.radius = 0.38f;
-            pCC.center = new Vector3(0f, 0.925f, 0f);
+            pCC.height = 1.76f;
+            pCC.radius = 0.36f;
+            pCC.center = new Vector3(0f, 0.88f, 0f);
             playerGo.AddComponent<HealthSystem>();
             playerGo.AddComponent<StaminaSystem>();
             var player = playerGo.AddComponent<FighterController>();
-            var pVis = playerGo.AddComponent<FighterVisuals>();
-            pVis.ConfigureColors(true,
-                new Color(0.22f, 0.31f, 0.44f),   // 藍色の羽織（デザインシート準拠）
-                new Color(0.87f, 0.85f, 0.79f),   // 生成り白の帯・袴
-                new Color(0.14f, 0.18f, 0.25f));  // 濃紺の襟・引き締め色
+            AttachBlenderSamuraiModel(playerGo, modelPrefab, animCtrl, false);
             playerGo.AddComponent<PlayerCombatInput>();
 
-            // Enemy
+            // Enemy (Blender製ハイディテイル侍・赤色羽織バージョン)
             var enemyGo = new GameObject("Enemy_Samurai");
             enemyGo.transform.position = new Vector3(0f, 0.05f, 3.2f);
             enemyGo.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             var eCC = enemyGo.AddComponent<UnityEngine.CharacterController>();
-            eCC.height = 1.85f;
-            eCC.radius = 0.38f;
-            eCC.center = new Vector3(0f, 0.925f, 0f);
+            eCC.height = 1.76f;
+            eCC.radius = 0.36f;
+            eCC.center = new Vector3(0f, 0.88f, 0f);
             enemyGo.AddComponent<HealthSystem>();
             enemyGo.AddComponent<StaminaSystem>();
             var enemy = enemyGo.AddComponent<FighterController>();
-            var eVis = enemyGo.AddComponent<FighterVisuals>();
-            eVis.ConfigureColors(false,
-                new Color(0.56f, 0.14f, 0.16f),   // 赤い羽織（自機の赤色違い）
-                new Color(0.87f, 0.85f, 0.79f),   // 生成り白の帯・袴
-                new Color(0.32f, 0.08f, 0.10f));  // 濃赤の襟・引き締め色
+            AttachBlenderSamuraiModel(enemyGo, modelPrefab, animCtrl, true);
             var enemyAI = enemyGo.AddComponent<SamuraiAIController>();
 
             // 相互参照・初期武器設定
@@ -113,6 +109,40 @@ namespace SamuraiAction.Editor
             AssetDatabase.Refresh();
 
             Debug.Log($"[SamuraiSceneBuilder] Built scene successfully: {ScenePath}");
+        }
+
+        private static void AttachBlenderSamuraiModel(GameObject fighterGo, GameObject modelPrefab, RuntimeAnimatorController animCtrl, bool isEnemyRed)
+        {
+            if (modelPrefab != null)
+            {
+                var inst = (GameObject)PrefabUtility.InstantiatePrefab(modelPrefab);
+                inst.name = "SamuraiModel";
+                inst.transform.SetParent(fighterGo.transform, false);
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one;
+
+                var animator = inst.GetComponent<Animator>();
+                if (animator == null) animator = inst.AddComponent<Animator>();
+                animator.runtimeAnimatorController = animCtrl;
+                animator.applyRootMotion = false;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+                SamuraiModelSetup.ApplyMaterialsToInstance(inst, isEnemyRed);
+
+                fighterGo.AddComponent<SamuraiSpringBone>();
+                var view = fighterGo.AddComponent<SamuraiCharacterView>();
+                view.AutoBindReferences();
+            }
+            else
+            {
+                Debug.LogWarning("[SamuraiSceneBuilder] SamuraiCharacter.fbx not found; falling back to FighterVisuals.");
+                var vis = fighterGo.AddComponent<FighterVisuals>();
+                vis.ConfigureColors(!isEnemyRed,
+                    isEnemyRed ? new Color(0.56f, 0.14f, 0.16f) : new Color(0.22f, 0.31f, 0.44f),
+                    new Color(0.87f, 0.85f, 0.79f),
+                    isEnemyRed ? new Color(0.32f, 0.08f, 0.10f) : new Color(0.14f, 0.18f, 0.25f));
+            }
         }
 
         private static void EnsureFolder(string parent, string child)

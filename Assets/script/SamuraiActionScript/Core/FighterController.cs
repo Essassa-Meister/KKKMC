@@ -52,6 +52,19 @@ namespace SamuraiAction
         private bool wantGuard = false;
         private bool isLockedInput = false;
 
+        // ロックオン状態（プレイヤー用。AIは常に相手を意識）
+        private bool isLockedOnTarget = false;
+
+        // 連撃（コンボ）＆先行入力バッファ
+        private int comboStep = 0;
+        private float comboResetTimer = 0f;
+        private const float ComboResetWindow = 0.95f;
+        private AttackKind? bufferedAttackKind = null;
+        private SlashDirection bufferedSlashDirection = SlashDirection.Right;
+        private bool hasExplicitBufferedDirection = false;
+        private float bufferExpireTimer = 0f;
+        private const float InputBufferWindow = 0.42f;
+
         public bool IsPlayer => isPlayer;
         public string FighterName => fighterName;
         public HealthSystem Health => health;
@@ -61,10 +74,13 @@ namespace SamuraiAction
         public FighterState State => state;
         public bool IsSheathed => isSheathed;
         public bool IsDashing => isDashing;
+        public bool IsLockedOnTarget => isLockedOnTarget;
         public float StateTimer => stateTimer;
         public float SheathProgress => sheathProgress;
         public AttackDefinition CurrentAttack => currentAttack;
         public SlashDirection IaiDodgeDirection => iaiDodgeDirection;
+        public Vector3 MoveInput => moveInput;
+        public int CurrentComboStep => comboStep;
 
         public bool IsInSlashGuardWindow =>
             (state == FighterState.Attacking || state == FighterState.IaiCounter) &&
@@ -111,6 +127,9 @@ namespace SamuraiAction
             spawnPosition = transform.position;
             spawnRotation = transform.rotation;
 
+            // AIは常に相手を意識、プレイヤーは自由視点（デフォルト非ロックオン）
+            isLockedOnTarget = !isPlayer;
+
             if (startingWeapon != null)
             {
                 currentWeapon = Instantiate(startingWeapon);
@@ -136,6 +155,11 @@ namespace SamuraiAction
             opponent = target;
         }
 
+        public void SetLockedOn(bool locked)
+        {
+            isLockedOnTarget = locked;
+        }
+
         public void SetInputLocked(bool locked)
         {
             isLockedInput = locked;
@@ -144,6 +168,7 @@ namespace SamuraiAction
                 moveInput = Vector3.zero;
                 wantGuard = false;
                 isDashing = false;
+                ClearBuffer();
             }
         }
 
@@ -165,6 +190,8 @@ namespace SamuraiAction
                 sheathProgress = 0f;
             }
 
+            comboStep = 0;
+            ClearBuffer();
             OnWeaponChanged?.Invoke(currentWeapon);
         }
 
@@ -188,6 +215,17 @@ namespace SamuraiAction
             iaiCounterQueued = false;
             attackHasHit = false;
             isLockedInput = false;
+            comboStep = 0;
+            comboResetTimer = 0f;
+            ClearBuffer();
+            isLockedOnTarget = !isPlayer;
+        }
+
+        private void ClearBuffer()
+        {
+            bufferedAttackKind = null;
+            hasExplicitBufferedDirection = false;
+            bufferExpireTimer = 0f;
         }
 
         private void HandleDied()
@@ -196,10 +234,11 @@ namespace SamuraiAction
             isDashing = false;
             wantGuard = false;
             moveInput = Vector3.zero;
+            ClearBuffer();
             OnDied?.Invoke(this);
         }
 
-        #region Public Action Commands (Called by PlayerInput or AI)
+        #region Public Action Commands
 
         public void SetMoveInput(Vector3 worldDir, bool dashHeld)
         {
@@ -252,8 +291,20 @@ namespace SamuraiAction
             }
         }
 
-        public bool TrySlash(SlashDirection direction)
+        public bool TrySlash(SlashDirection direction, bool explicitDirection = false)
         {
+            if (isLockedInput || state == FighterState.Dead) return false;
+
+            // 攻撃中に連打した場合は先行入力としてキューに入れ、滑らかに次段コンボへ繋げる
+            if (IsInAttackState())
+            {
+                bufferedAttackKind = AttackKind.Slash;
+                bufferedSlashDirection = direction;
+                hasExplicitBufferedDirection = explicitDirection;
+                bufferExpireTimer = InputBufferWindow;
+                return true;
+            }
+
             if (!CanStartAction()) return false;
 
             // 居合刀で納刀状態からの攻撃＝大振り居合斬り（隙・スタミナ消費大）
@@ -262,38 +313,90 @@ namespace SamuraiAction
                 return StartIaiCounter(false);
             }
 
+            return ExecuteSlash(direction, explicitDirection);
+        }
+
+        private bool ExecuteSlash(SlashDirection direction, bool explicitDirection)
+        {
             if (isSheathed) isSheathed = false;
+            if (!stamina.HasEnoughForAction(0.04f)) return false;
 
-            currentAttack = AttackDefinition.BuildSlash(currentWeapon, direction, stamina.AttackSpeedMultiplier);
+            int step = comboResetTimer > 0f ? comboStep : 0;
+            SlashDirection actualDir = explicitDirection ? direction : GetComboDirection(step);
+
+            currentAttack = AttackDefinition.BuildSlash(currentWeapon, actualDir, stamina.AttackSpeedMultiplier, step);
             float cost = currentWeapon.attackStaminaCost * currentAttack.staminaMultiplier;
-            if (!stamina.HasEnoughForAction(0.06f)) return false;
+            stamina.Consume(cost, 0.65f);
 
-            stamina.Consume(cost, 0.72f);
+            comboStep = (step + 1) % 3;
+            comboResetTimer = currentAttack.TotalDuration + ComboResetWindow;
+
             EnterAttackState(FighterState.Attacking);
             return true;
         }
 
+        private SlashDirection GetComboDirection(int step)
+        {
+            // 1段目：右→左の横薙ぎ、2段目：左→右の返し斬り、3段目：兜割り（上段）
+            switch (step)
+            {
+                case 0: return SlashDirection.Right;
+                case 1: return SlashDirection.Left;
+                default: return SlashDirection.Overhead;
+            }
+        }
+
         public bool TryThrust()
         {
+            if (isLockedInput || state == FighterState.Dead) return false;
+
+            if (IsInAttackState())
+            {
+                bufferedAttackKind = AttackKind.Thrust;
+                bufferExpireTimer = InputBufferWindow;
+                return true;
+            }
+
             if (!CanStartAction()) return false;
+            return ExecuteThrust();
+        }
+
+        private bool ExecuteThrust()
+        {
             if (isSheathed) isSheathed = false;
+            if (!stamina.HasEnoughForAction(0.05f)) return false;
 
             currentAttack = AttackDefinition.BuildThrust(currentWeapon, stamina.AttackSpeedMultiplier);
             float cost = currentWeapon.attackStaminaCost * currentAttack.staminaMultiplier;
-            if (!stamina.HasEnoughForAction(0.06f)) return false;
-
-            stamina.Consume(cost, 0.75f);
+            stamina.Consume(cost, 0.70f);
+            comboStep = 1;
+            comboResetTimer = currentAttack.TotalDuration + ComboResetWindow;
             EnterAttackState(FighterState.Attacking);
             return true;
         }
 
         public bool TryKick()
         {
+            if (isLockedInput || state == FighterState.Dead) return false;
+
+            if (IsInAttackState())
+            {
+                bufferedAttackKind = AttackKind.Kick;
+                bufferExpireTimer = InputBufferWindow;
+                return true;
+            }
+
             if (!CanStartAction()) return false;
-            if (!stamina.HasEnoughForAction(0.08f)) return false;
+            return ExecuteKick();
+        }
+
+        private bool ExecuteKick()
+        {
+            if (!stamina.HasEnoughForAction(0.07f)) return false;
 
             currentAttack = AttackDefinition.BuildKick();
-            stamina.Consume(kickStaminaCost, 0.80f);
+            stamina.Consume(kickStaminaCost, 0.76f);
+            comboStep = 0;
             EnterAttackState(FighterState.Kicking);
             return true;
         }
@@ -301,11 +404,26 @@ namespace SamuraiAction
         public bool TryJujutsu()
         {
             if (!currentWeapon.allowsJujutsu) return false;
+            if (isLockedInput || state == FighterState.Dead) return false;
+
+            if (IsInAttackState())
+            {
+                bufferedAttackKind = AttackKind.Jujutsu;
+                bufferExpireTimer = InputBufferWindow;
+                return true;
+            }
+
             if (!CanStartAction()) return false;
-            if (!stamina.HasEnoughForAction(0.06f)) return false;
+            return ExecuteJujutsu();
+        }
+
+        private bool ExecuteJujutsu()
+        {
+            if (!stamina.HasEnoughForAction(0.05f)) return false;
 
             currentAttack = AttackDefinition.BuildJujutsu();
-            stamina.Consume(jujutsuStaminaCost, 0.70f);
+            stamina.Consume(jujutsuStaminaCost, 0.68f);
+            comboStep = 0;
             EnterAttackState(FighterState.Jujutsu);
             return true;
         }
@@ -352,6 +470,7 @@ namespace SamuraiAction
             stateTimer = 0f;
             sheathProgress = 0f;
             isDashing = false;
+            ClearBuffer();
             return true;
         }
 
@@ -361,12 +480,21 @@ namespace SamuraiAction
             currentAttack = AttackDefinition.BuildIaiCounter(currentWeapon);
             if (!fromPerfectDodge)
             {
-                currentAttack.windup = 0.24f;
+                currentAttack.windup = 0.22f;
             }
             float cost = currentWeapon.attackStaminaCost * currentAttack.staminaMultiplier;
-            stamina.Consume(cost, 1.05f);
+            stamina.Consume(cost, 1.0f);
+            comboStep = 0;
             EnterAttackState(FighterState.IaiCounter);
             return true;
+        }
+
+        private bool IsInAttackState()
+        {
+            return state == FighterState.Attacking ||
+                   state == FighterState.IaiCounter ||
+                   state == FighterState.Kicking ||
+                   state == FighterState.Jujutsu;
         }
 
         private bool CanStartAction()
@@ -385,7 +513,18 @@ namespace SamuraiAction
             stateTimer = 0f;
             attackHasHit = false;
             isDashing = false;
-            FaceOpponentImmediate();
+            ClearBuffer();
+
+            if (isLockedOnTarget)
+            {
+                FaceOpponentImmediate();
+            }
+            else if (moveInput.sqrMagnitude > 0.08f)
+            {
+                // 非ロックオン時は移動方向（または前）に素直に振り抜く
+                transform.rotation = Quaternion.LookRotation(moveInput.normalized);
+            }
+
             OnAttackStarted?.Invoke(currentAttack);
         }
 
@@ -396,6 +535,18 @@ namespace SamuraiAction
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
+            if (comboResetTimer > 0f)
+            {
+                comboResetTimer -= dt;
+                if (comboResetTimer <= 0f) comboStep = 0;
+            }
+
+            if (bufferExpireTimer > 0f)
+            {
+                bufferExpireTimer -= dt;
+                if (bufferExpireTimer <= 0f) ClearBuffer();
+            }
+
             UpdateFacing(dt);
             UpdateStateMachine(dt);
             UpdateStamina(dt);
@@ -404,19 +555,29 @@ namespace SamuraiAction
 
         private void UpdateFacing(float dt)
         {
-            if (opponent == null || state == FighterState.Dead) return;
-            if (state == FighterState.Attacking || state == FighterState.IaiCounter || state == FighterState.Kicking || state == FighterState.Jujutsu)
-            {
-                if (stateTimer > currentAttack.windup * 0.75f) return;
-            }
+            if (state == FighterState.Dead) return;
+            if (IsInAttackState() && stateTimer > currentAttack.windup * 0.65f) return;
             if (state == FighterState.GuardBroken || state == FighterState.HitStun) return;
 
-            Vector3 toOpp = opponent.transform.position - transform.position;
-            toOpp.y = 0f;
-            if (toOpp.sqrMagnitude < 0.001f) return;
+            Vector3 desiredForward = Vector3.zero;
 
-            Quaternion targetRot = Quaternion.LookRotation(toOpp.normalized);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, turnSpeed * dt);
+            if (isLockedOnTarget && opponent != null)
+            {
+                Vector3 toOpp = opponent.transform.position - transform.position;
+                toOpp.y = 0f;
+                if (toOpp.sqrMagnitude > 0.001f) desiredForward = toOpp.normalized;
+            }
+            else if (moveInput.sqrMagnitude > 0.06f)
+            {
+                // 非ロックオン：ダークソウル同様、移動した方向へ自然に身体を向ける
+                desiredForward = moveInput.normalized;
+            }
+
+            if (desiredForward.sqrMagnitude > 0.001f)
+            {
+                Quaternion targetRot = Quaternion.LookRotation(desiredForward);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, turnSpeed * dt);
+            }
         }
 
         private void FaceOpponentImmediate()
@@ -516,6 +677,26 @@ namespace SamuraiAction
                     {
                         TryHitOpponent();
                     }
+
+                    // 先行入力があればキャンセルタイミングで滑らかに次段へ派生！
+                    if (bufferedAttackKind.HasValue && stateTimer >= currentAttack.comboCancelTime)
+                    {
+                        AttackKind next = bufferedAttackKind.Value;
+                        SlashDirection dir = bufferedSlashDirection;
+                        bool explicitDir = hasExplicitBufferedDirection;
+                        ClearBuffer();
+
+                        bool started = false;
+                        switch (next)
+                        {
+                            case AttackKind.Slash: started = ExecuteSlash(dir, explicitDir); break;
+                            case AttackKind.Thrust: started = ExecuteThrust(); break;
+                            case AttackKind.Kick: started = ExecuteKick(); break;
+                            case AttackKind.Jujutsu: started = ExecuteJujutsu(); break;
+                        }
+                        if (started) break;
+                    }
+
                     if (stateTimer >= currentAttack.TotalDuration)
                     {
                         state = FighterState.Idle;
@@ -586,7 +767,7 @@ namespace SamuraiAction
             Vector3 flatForward = transform.forward;
             flatForward.y = 0f;
             float angle = Vector3.Angle(flatForward.normalized, toOpp.normalized);
-            if (angle > 62f) return;
+            if (angle > 64f) return;
 
             attackHasHit = true;
 
@@ -595,7 +776,6 @@ namespace SamuraiAction
 
             Vector3 hitPoint = (transform.position + opponent.transform.position) * 0.5f + Vector3.up * 1.25f;
 
-            // ダメージ・スタミナ・硬直の適用
             if (res.hpDamage > 0f)
             {
                 opponent.Health.ApplyDamage(res.hpDamage);
@@ -609,7 +789,6 @@ namespace SamuraiAction
                 stamina.Consume(res.attackerStaminaDrain, 0.65f);
             }
 
-            // ノックバック
             Vector3 pushDir = toOpp.sqrMagnitude > 0.001f ? toOpp.normalized : transform.forward;
             if (res.resultType == CombatResultType.GuardBreak || res.resultType == CombatResultType.JujutsuThrow || res.resultType == CombatResultType.KickGuardPierce)
             {
@@ -625,7 +804,6 @@ namespace SamuraiAction
                 opponent.AddKnockback(pushDir * 2.8f);
             }
 
-            // 居合見切り成功 -> 反撃自動キュー
             if (res.triggersIaiCounter)
             {
                 opponent.iaiCounterQueued = true;
@@ -663,6 +841,7 @@ namespace SamuraiAction
             stateTimer = 0f;
             hitstunDuration = duration;
             isDashing = false;
+            ClearBuffer();
         }
 
         private void ApplyMovementAndConstraints(float dt)
@@ -689,7 +868,7 @@ namespace SamuraiAction
                 case FighterState.IaiCounter:
                 case FighterState.Kicking:
                 case FighterState.Jujutsu:
-                    if (stateTimer >= currentAttack.windup * 0.55f && stateTimer <= currentAttack.windup + currentAttack.active)
+                    if (stateTimer >= currentAttack.windup * 0.45f && stateTimer <= currentAttack.windup + currentAttack.active)
                     {
                         horizontalMove = transform.forward * currentAttack.lungeSpeed;
                     }
@@ -708,7 +887,6 @@ namespace SamuraiAction
             Vector3 velocity = horizontalMove + Vector3.up * verticalVelocity;
             controller.Move(velocity * dt);
 
-            // 相手とのめり込み防止
             if (opponent != null && state != FighterState.Dead)
             {
                 Vector3 diff = transform.position - opponent.transform.position;
@@ -721,7 +899,6 @@ namespace SamuraiAction
                 }
             }
 
-            // 決闘場（円形）の外に出ないよう制限
             Vector3 flatPos = new Vector3(transform.position.x, 0f, transform.position.z);
             if (flatPos.magnitude > arenaRadius)
             {

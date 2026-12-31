@@ -47,9 +47,9 @@ namespace SamuraiAction.Editor
             var player = playerGo.AddComponent<FighterController>();
             var pVis = playerGo.AddComponent<FighterVisuals>();
             pVis.ConfigureColors(true,
-                new Color(0.14f, 0.21f, 0.34f),   // 藍色の具足
-                new Color(0.76f, 0.78f, 0.84f),   // 銀の差し色
-                new Color(0.08f, 0.09f, 0.13f));  // 濃紺の袴
+                new Color(0.22f, 0.31f, 0.44f),   // 藍色の羽織（デザインシート準拠）
+                new Color(0.87f, 0.85f, 0.79f),   // 生成り白の帯・袴
+                new Color(0.14f, 0.18f, 0.25f));  // 濃紺の襟・引き締め色
             playerGo.AddComponent<PlayerCombatInput>();
 
             // Enemy
@@ -65,9 +65,9 @@ namespace SamuraiAction.Editor
             var enemy = enemyGo.AddComponent<FighterController>();
             var eVis = enemyGo.AddComponent<FighterVisuals>();
             eVis.ConfigureColors(false,
-                new Color(0.36f, 0.11f, 0.11f),   // 赤備えの具足
-                new Color(0.84f, 0.68f, 0.28f),   // 金の前立・帯
-                new Color(0.11f, 0.08f, 0.08f));  // 黒の袴
+                new Color(0.56f, 0.14f, 0.16f),   // 赤い羽織（自機の赤色違い）
+                new Color(0.87f, 0.85f, 0.79f),   // 生成り白の帯・袴
+                new Color(0.32f, 0.08f, 0.10f));  // 濃赤の襟・引き締め色
             var enemyAI = enemyGo.AddComponent<SamuraiAIController>();
 
             // 相互参照・初期武器設定

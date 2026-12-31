@@ -14,25 +14,25 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SamuraiAction.WeaponData
   displayName: "\u5C45\u5408\u5200"
   weaponType: 1
-  description: "\u7D0D\u5200\u4E2D\u306B\u6575\u306E\u65AC\u6483\u65B9\u5411\u3092\u898B\u5207\u3063\u3066\u56DE\u907F\u3057\u3001\u5FC5\u6BBA\u306E\u30AB\u30A6\u30F3\u30BF\u30FC\u3092\u653E\u3064\u3002\u629C\u5200\u5F8C\u306F\u5927\u304D\u306A\u9699\u3068\u30B9\u30BF\u30DF\u30CA\u6D88\u8CBB\u3092\u4F34\u3046\u3002"
+  description: "\u7D0D\u5200\u4E2D\u306B\u6575\u306E\u65AC\u6483\u65B9\u5411\u3092\u898B\u5207\u3063\u3066\u56DE\u907F\u3057\u3001\u5FC5\u6BBA\u306E\u30AB\u30A6\u30F3\u30BF\u30FC\u3092\u653E\u3064\u9577\u5200\u3002\u653B\u6483\u5F8C\u306F\u5927\u304D\u306A\u9699\u3068\u30B9\u30BF\u30DF\u30CA\u6D88\u8CBB\u3092\u4F34\u3046\u3002"
   baseDamage: 36
-  reach: 2.85
-  attackSpeed: 0.92
-  recoveryPenalty: 1.65
-  attackStaminaCost: 30
+  reach: 3.35
+  attackSpeed: 0.96
+  recoveryPenalty: 1.5
+  attackStaminaCost: 28
   guardStaminaCost: 16
   staminaRegenMultiplier: 0.96
-  moveSpeedMultiplier: 0.97
-  sheathDuration: 1.25
+  moveSpeedMultiplier: 0.98
+  sheathDuration: 1.2
   sheathedMoveMultiplier: 1.34
   sheathedStaminaRegenMultiplier: 2.05
   thrustGuardPenetration: 0.34
-  slashGuardWindow: 0.13
+  slashGuardWindow: 0.14
   hasOffhandBlade: 0
   allowsJujutsu: 0
   supportsIaiCounter: 1
-  iaiPostRecoveryMultiplier: 2.15
-  iaiStaminaMultiplier: 1.75
-  bladeTint: {r: 0.92, g: 0.94, b: 0.98, a: 1}
-  hiltColor: {r: 0.12, g: 0.1, b: 0.16, a: 1}
-  scabbardColor: {r: 0.16, g: 0.05, b: 0.06, a: 1}
+  iaiPostRecoveryMultiplier: 2
+  iaiStaminaMultiplier: 1.65
+  bladeTint: {r: 0.9, g: 0.92, b: 0.96, a: 1}
+  hiltColor: {r: 0.11, g: 0.09, b: 0.14, a: 1}
+  scabbardColor: {r: 0.15, g: 0.05, b: 0.06, a: 1}

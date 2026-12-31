@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SamuraiAction.WeaponData
   displayName: "\u7247\u624B\u6301\u3061"
   weaponType: 3
-  description: "\u9AD8\u3044\u6A5F\u52D5\u529B\u30FB\u30B9\u30BF\u30DF\u30CA\u56DE\u5FA9\u30FB\u30EA\u30FC\u30C1\u3092\u5099\u3048\u3001\u7A7A\u3044\u305F\u7247\u624B\u3067\u67D4\u8853\uFF08\u5D29\u3057\u30FB\u6295\u3052\uFF09\u3092\u4F7F\u3048\u308B\u3002\u653B\u6483\u901F\u5EA6\u30FB\u5A01\u529B\u30FB\u71C3\u8CBB\u306B\u52A3\u308B\u3002"
+  description: "\u9AD8\u3044\u6A5F\u52D5\u529B\u30FB\u30B9\u30BF\u30DF\u30CA\u56DE\u5FA9\u30FB\u6700\u9577\u30AF\u30E9\u30B9\u306E\u5927\u592A\u5200\u30EA\u30FC\u30C1\u3092\u5099\u3048\u3001\u7A7A\u3044\u305F\u7247\u624B\u3067\u67D4\u8853\u3092\u4F7F\u3048\u308B\u3002\u653B\u6483\u901F\u5EA6\u30FB\u5A01\u529B\u30FB\u71C3\u8CBB\u306B\u52A3\u308B\u3002"
   baseDamage: 19
-  reach: 3.05
-  attackSpeed: 0.82
-  recoveryPenalty: 1.15
-  attackStaminaCost: 28
+  reach: 3.55
+  attackSpeed: 0.86
+  recoveryPenalty: 1.08
+  attackStaminaCost: 26
   guardStaminaCost: 17
-  staminaRegenMultiplier: 1.42
+  staminaRegenMultiplier: 1.44
   moveSpeedMultiplier: 1.18
   sheathDuration: 0.95
   sheathedMoveMultiplier: 1.32
@@ -33,6 +33,6 @@ MonoBehaviour:
   supportsIaiCounter: 0
   iaiPostRecoveryMultiplier: 1.85
   iaiStaminaMultiplier: 1.65
-  bladeTint: {r: 0.86, g: 0.85, b: 0.78, a: 1}
-  hiltColor: {r: 0.24, g: 0.16, b: 0.08, a: 1}
-  scabbardColor: {r: 0.18, g: 0.13, b: 0.07, a: 1}
+  bladeTint: {r: 0.84, g: 0.82, b: 0.76, a: 1}
+  hiltColor: {r: 0.22, g: 0.14, b: 0.08, a: 1}
+  scabbardColor: {r: 0.16, g: 0.11, b: 0.07, a: 1}

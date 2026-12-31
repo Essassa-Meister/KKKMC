@@ -56,6 +56,7 @@ namespace SamuraiAction
 
         private void OnDestroy()
         {
+            if (Instance == this) Instance = null;
             if (player != null)
             {
                 player.OnDied -= HandleFighterDied;

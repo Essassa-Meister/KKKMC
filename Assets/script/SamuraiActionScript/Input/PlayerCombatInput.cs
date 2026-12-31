@@ -4,33 +4,38 @@ using UnityEngine.InputSystem;
 namespace SamuraiAction
 {
     /// <summary>
-    /// New Input System（activeInputHandler = 1）専用プレイヤー操作スクリプト。
+    /// New Input System 専用プレイヤー操作（自由視点・ロックオン切替・連続攻撃対応）。
+    /// ・マウス移動: 自由視点カメラ回転（非ロックオン時）
+    /// ・Q / 中クリック: 敵ロックオン ON/OFF
     /// ・WASD: 移動（カメラ基準）
-    /// ・Shift: ダッシュ（スタミナ消費）
-    /// ・左クリック / J: 斬撃（A/D/W と組み合わせで方向指定可能）
-    /// ・F / I / 中クリック: 突き（ガードを一部貫通）
+    /// ・Shift: ダッシュ
+    /// ・左クリック / J: 連続斬撃（連打で3段コンボに滑らかに派生）
+    /// ・F / I: 突き（ガードを一部貫通）
     /// ・右クリック / K: ガード（居合刀・納刀時は居合構え → 方向入力で居合見切り）
-    /// ・Space: キック（低威力・ガード貫通・相手のスタミナ大幅削減）
-    /// ・C / U: 柔術（片手持ち専用・崩し投げ）
+    /// ・Space: キック（ガード貫通・相手のスタミナ削り大）
+    /// ・C / U: 柔術（片手持ち専用）
     /// ・R / Tab: 納刀 / 抜刀
-    /// ・1～4: 武器切替（通常刀 / 居合刀 / 二刀流 / 片手持ち）
-    /// ・[ / ]: 敵の武器切替
-    /// ・T: 稽古モード切替
-    /// ・Enter / P: 再戦リセット
+    /// ・1～4: 武器切替 / [ / ]: 敵武器切替 / T: 稽古モード / Enter / P: 再戦
     /// </summary>
     [RequireComponent(typeof(FighterController))]
     public class PlayerCombatInput : MonoBehaviour
     {
         private FighterController fighter;
+        private DuelCameraController camController;
         private Transform cameraTransform;
-        private int neutralSlashCycle = 0;
 
         private void Awake()
         {
             fighter = GetComponent<FighterController>();
+            RefreshCamera();
+        }
+
+        private void RefreshCamera()
+        {
             if (Camera.main != null)
             {
                 cameraTransform = Camera.main.transform;
+                camController = Camera.main.GetComponent<DuelCameraController>();
             }
         }
 
@@ -40,9 +45,9 @@ namespace SamuraiAction
             var mouse = Mouse.current;
             if (kb == null) return;
 
-            if (cameraTransform == null && Camera.main != null)
+            if (cameraTransform == null || camController == null)
             {
-                cameraTransform = Camera.main.transform;
+                RefreshCamera();
             }
 
             // 再戦
@@ -50,6 +55,13 @@ namespace SamuraiAction
             {
                 DuelGameManager.Instance?.ResetDuel();
                 return;
+            }
+
+            // ロックオン切替（Q / 中クリック）
+            bool lockPressed = kb.qKey.wasPressedThisFrame || (mouse != null && mouse.middleButton.wasPressedThisFrame);
+            if (lockPressed && camController != null)
+            {
+                camController.ToggleLockOn();
             }
 
             // 武器切替（1〜4）
@@ -70,7 +82,7 @@ namespace SamuraiAction
                 return;
             }
 
-            // 移動入力
+            // 移動入力（カメラ基準）
             float h = 0f;
             float v = 0f;
             if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) h -= 1f;
@@ -95,12 +107,12 @@ namespace SamuraiAction
             // 居合刀・納刀中の方向入力による「居合見切り」
             if (fighter.CurrentWeapon.supportsIaiCounter && (fighter.State == FighterState.IaiStance || (fighter.State == FighterState.Sheathed && guardHeld)))
             {
-                if (kb.aKey.wasPressedThisFrame || kb.qKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
+                if (kb.aKey.wasPressedThisFrame || kb.leftArrowKey.wasPressedThisFrame)
                 {
                     fighter.TryIaiDodge(SlashDirection.Left);
                     return;
                 }
-                if (kb.dKey.wasPressedThisFrame || kb.eKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
+                if (kb.dKey.wasPressedThisFrame || kb.rightArrowKey.wasPressedThisFrame)
                 {
                     fighter.TryIaiDodge(SlashDirection.Right);
                     return;
@@ -112,16 +124,15 @@ namespace SamuraiAction
                 }
             }
 
-            // 斬撃（方向付き）
+            // 連続斬撃（連打で滑らかに3段コンボ、ロックオン中かつA/D/Wと同時入力時のみ方向指定可）
             bool slashPressed = kb.jKey.wasPressedThisFrame || (mouse != null && mouse.leftButton.wasPressedThisFrame);
             if (slashPressed)
             {
-                SlashDirection dir = ResolveSlashDirection(kb, h, v);
-                fighter.TrySlash(dir);
+                fighter.TrySlash(SlashDirection.Right, false);
             }
 
             // 突き
-            bool thrustPressed = kb.fKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame || (mouse != null && mouse.middleButton.wasPressedThisFrame);
+            bool thrustPressed = kb.fKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame;
             if (thrustPressed)
             {
                 fighter.TryThrust();
@@ -138,17 +149,6 @@ namespace SamuraiAction
             {
                 fighter.TryJujutsu();
             }
-        }
-
-        private SlashDirection ResolveSlashDirection(Keyboard kb, float h, float v)
-        {
-            if (kb.qKey.isPressed || h < -0.2f) return SlashDirection.Left;
-            if (kb.eKey.isPressed || h > 0.2f) return SlashDirection.Right;
-            if (v > 0.2f) return SlashDirection.Overhead;
-
-            SlashDirection dir = (SlashDirection)(neutralSlashCycle % 3);
-            neutralSlashCycle++;
-            return dir;
         }
 
         private Vector3 GetCameraRelativeMove(float h, float v)

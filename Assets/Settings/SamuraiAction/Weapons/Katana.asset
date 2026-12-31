@@ -14,16 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::SamuraiAction.WeaponData
   displayName: "\u901A\u5E38\u5200"
   weaponType: 0
-  description: "\u653B\u9632\u306E\u5747\u8861\u306B\u512A\u308C\u305F\u6253\u5200\u3002\u65AC\u308A\u30FB\u7A81\u304D\u30FB\u30AC\u30FC\u30C9\u30FB\u30AD\u30C3\u30AF\u3059\u3079\u3066\u306B\u7D20\u76F4\u306B\u5FDC\u3048\u308B\u3002"
+  description: "\u653B\u9632\u306E\u5747\u8861\u306B\u512A\u308C\u305F\u9577\u3081\u306E\u6253\u5200\u3002\u9023\u6483\u30FB\u7A81\u304D\u30FB\u9632\u5FA1\u30FB\u8E74\u308A\u3059\u3079\u3066\u306B\u7D20\u76F4\u306B\u5FDC\u3048\u308B\u3002"
   baseDamage: 25
-  reach: 2.5
-  attackSpeed: 1
-  recoveryPenalty: 1
-  attackStaminaCost: 22
+  reach: 2.95
+  attackSpeed: 1.05
+  recoveryPenalty: 0.92
+  attackStaminaCost: 20
   guardStaminaCost: 14
   staminaRegenMultiplier: 1
   moveSpeedMultiplier: 1
-  sheathDuration: 1.05
+  sheathDuration: 1
   sheathedMoveMultiplier: 1.3
   sheathedStaminaRegenMultiplier: 1.9
   thrustGuardPenetration: 0.28
@@ -33,6 +33,6 @@ MonoBehaviour:
   supportsIaiCounter: 0
   iaiPostRecoveryMultiplier: 1.85
   iaiStaminaMultiplier: 1.65
-  bladeTint: {r: 0.86, g: 0.89, b: 0.94, a: 1}
-  hiltColor: {r: 0.18, g: 0.14, b: 0.12, a: 1}
-  scabbardColor: {r: 0.08, g: 0.08, b: 0.1, a: 1}
+  bladeTint: {r: 0.84, g: 0.87, b: 0.91, a: 1}
+  hiltColor: {r: 0.14, g: 0.11, b: 0.1, a: 1}
+  scabbardColor: {r: 0.06, g: 0.06, b: 0.08, a: 1}
